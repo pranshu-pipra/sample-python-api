@@ -5,8 +5,9 @@ that can be introduced in PRs for the reviewer to catch.
 """
 
 from fastapi import FastAPI, HTTPException
-from app.models import Order, OrderCreate, User, UserCreate
+from app.models import Order, OrderCreate, User, UserCreate, CancelRequest, Refund
 from app.database import db
+from app.cancellation import cancel_order, get_refund_status
 
 app = FastAPI(title="Order Management API", version="1.0.0")
 
@@ -70,3 +71,36 @@ def get_order(order_id: int):
 def list_orders():
     """List all orders."""
     return db.list_orders()
+
+
+# ---------- Cancellation & Refunds ----------
+
+@app.patch("/orders/{order_id}/cancel")
+def cancel_order_endpoint(order_id: int, cancel_request: CancelRequest):
+    """
+    Cancel an order and initiate a refund.
+    Only PENDING/CONFIRMED orders within 24h of placement can be cancelled.
+    """
+    # NOTE: user_id is hardcoded for now — in production this comes from auth token
+    user_id = 1
+
+    result = cancel_order(order_id, user_id, cancel_request.reason)
+
+    if not result["success"]:
+        raise HTTPException(status_code=400, detail=result["error"])
+
+    return result
+
+
+@app.get("/orders/{order_id}/refund", response_model=Refund)
+def get_order_refund(order_id: int):
+    """Get the refund status for an order."""
+    order = db.get_order(order_id)
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    refund = get_refund_status(order_id)
+    if not refund:
+        raise HTTPException(status_code=404, detail="No refund found for this order")
+
+    return refund
