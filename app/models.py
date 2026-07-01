@@ -13,6 +13,13 @@ class OrderStatus(str, Enum):
     SHIPPED = "shipped"
     DELIVERED = "delivered"
     CANCELLED = "cancelled"
+    REFUNDED = "refunded"
+
+
+class RefundStatus(str, Enum):
+    PENDING = "pending"
+    PROCESSED = "processed"
+    FAILED = "failed"
 
 
 class UserCreate(BaseModel):
@@ -44,4 +51,17 @@ class Order(BaseModel):
     items: list[OrderItem]
     total: float
     status: OrderStatus
+    created_at: datetime
+
+
+class CancelRequest(BaseModel):
+    reason: str
+
+
+class Refund(BaseModel):
+    id: int
+    order_id: int
+    amount: float
+    reason: str
+    status: RefundStatus
     created_at: datetime

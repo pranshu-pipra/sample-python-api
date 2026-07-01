@@ -10,6 +10,8 @@ from app.models import (
     Order,
     OrderCreate,
     OrderStatus,
+    Refund,
+    RefundStatus,
 )
 
 
@@ -19,8 +21,10 @@ class InMemoryDB:
     def __init__(self):
         self._users: dict[int, User] = {}
         self._orders: dict[int, Order] = {}
+        self._refunds: dict[int, Refund] = {}
         self._next_user_id = 1
         self._next_order_id = 1
+        self._next_refund_id = 1
 
     def create_user(self, data: UserCreate) -> User:
         user = User(
@@ -65,6 +69,25 @@ class InMemoryDB:
         if order:
             order.status = status
         return order
+
+    def create_refund(self, order_id: int, amount: float, reason: str) -> Refund:
+        refund = Refund(
+            id=self._next_refund_id,
+            order_id=order_id,
+            amount=amount,
+            reason=reason,
+            status=RefundStatus.PENDING,
+            created_at=datetime.utcnow(),
+        )
+        self._refunds[refund.id] = refund
+        self._next_refund_id += 1
+        return refund
+
+    def get_refund_by_order(self, order_id: int) -> Refund | None:
+        for refund in self._refunds.values():
+            if refund.order_id == order_id:
+                return refund
+        return None
 
 
 # Global database instance
