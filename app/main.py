@@ -7,6 +7,7 @@ that can be introduced in PRs for the reviewer to catch.
 from fastapi import FastAPI, HTTPException
 from app.models import Order, OrderCreate, User, UserCreate
 from app.database import db
+from app.notifications import notify_order_status, get_all_user_notifications
 
 app = FastAPI(title="Order Management API", version="1.0.0")
 
@@ -70,3 +71,20 @@ def get_order(order_id: int):
 def list_orders():
     """List all orders."""
     return db.list_orders()
+
+
+# ---------- Notifications ----------
+
+@app.post("/orders/{order_id}/notify")
+def send_order_notification(order_id: int):
+    """Trigger notification for an order status change."""
+    result = notify_order_status(order_id)
+    return {"success": result, "order_id": order_id}
+
+
+@app.get("/users/{user_id}/notifications")
+def get_user_notifications(user_id: int):
+    """Get all notifications for a user."""
+    # BUG: No check if user exists first - returns None which becomes null JSON
+    notifications = get_all_user_notifications(user_id)
+    return {"user_id": user_id, "notifications": notifications}
