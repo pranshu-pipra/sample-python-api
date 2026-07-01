@@ -4,9 +4,10 @@ This is deliberately a simple FastAPI app with intentional issues
 that can be introduced in PRs for the reviewer to catch.
 """
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request, UploadFile, File
 from app.models import Order, OrderCreate, User, UserCreate
 from app.database import db
+from app.bulk_import import process_bulk_import
 
 app = FastAPI(title="Order Management API", version="1.0.0")
 
@@ -70,3 +71,33 @@ def get_order(order_id: int):
 def list_orders():
     """List all orders."""
     return db.list_orders()
+
+
+# ---------- Bulk Import ----------
+
+@app.post("/orders/bulk")
+async def bulk_import_orders(request: Request, file: UploadFile = File(...)):
+    """
+    Bulk import orders from a CSV file.
+
+    CSV format: user_id, product_name, quantity, unit_price
+    (one item per row, multiple rows per order grouped by user_id)
+
+    Constraints:
+    - Maximum file size: 5MB
+    - Maximum rows: 1000
+    - All rows are validated before any orders are created (all-or-nothing)
+    - Rate limited: 10 uploads per hour per client
+
+    Returns a summary with total orders created, items processed,
+    or a detailed error report with row numbers if validation fails.
+    """
+    # Use client host as identifier for rate limiting
+    client_id = request.client.host if request.client else "unknown"
+
+    result = await process_bulk_import(file, client_id)
+
+    if not result.success:
+        raise HTTPException(status_code=400, detail=result.to_response())
+
+    return result.to_response()
